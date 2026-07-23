@@ -53,6 +53,7 @@
   "recursion": false,
   "recursion_depth": 0,
   "recursion_strategy": "default",
+  "recursion_separator": "\u003cauto\u003e",
   "replayproxyurl": "",
   "requestfile": "",
   "requestproto": "https",

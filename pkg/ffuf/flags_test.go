@@ -31,12 +31,12 @@ func TestRegisterFlags_Wellformed(t *testing.T) {
 
 	// The full expected flag surface. Unlike a bare count, this catches a net-zero
 	// add-and-remove, a rename, or a duplicate — update it DELIBERATELY when the CLI
-	// surface changes. 78 visible flags + 7 hidden compat (4 aliases + 3 dummies).
+	// surface changes. 79 visible flags + 7 hidden compat (4 aliases + 3 dummies).
 	expected := map[string]bool{
 		// HTTP
 		"H": true, "X": true, "b": true, "cc": true, "ck": true, "d": true,
 		"http2": true, "ignore-body": true, "r": true, "raw": true, "recursion": true,
-		"recursion-depth": true, "recursion-strategy": true, "replay-proxy": true,
+		"recursion-depth": true, "recursion-strategy": true, "recursion-separator": true, "replay-proxy": true,
 		"sni": true, "timeout": true, "u": true, "x": true,
 		"preflight-mode": true, "preflight-error": true,
 		"preflight": true, "preflight-var": true, "postflight": true, "postflight-var": true,
