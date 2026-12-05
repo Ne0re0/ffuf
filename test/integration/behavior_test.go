@@ -159,6 +159,32 @@ func TestRecursion(t *testing.T) {
 	assertSet(t, got, []string{"admin", "secret"})
 }
 
+// TestRecursionInBody proves recursion is no longer URL-only: the FUZZ keyword
+// lives in the POST body (-d "q=FUZZ") and -recursion alone suffices — no strategy
+// is set, so RecursionStrategy stays at its "default" value. A body FUZZ recurses on
+// matches regardless: "q=admin" matches (200), recursion descends by fixing the
+// matched value and re-appending FUZZ (no separator), fuzzing "q=adminFUZZ", where
+// "q=adminsecret" matches. "secret" is reported as the depth-1 payload. If body
+// recursion regressed, only "admin" would match and this fails.
+func TestRecursionInBody(t *testing.T) {
+	target := testtarget.New()
+	defer target.Close()
+
+	got := runScan(t, target.URL+"/bodyrec",
+		[]string{"admin", "secret", "missing"},
+		func(o *ffuf.ConfigOptions) {
+			o.HTTP.Method = "POST"
+			o.HTTP.Data = "q=FUZZ"
+			o.HTTP.Recursion = true
+			// RecursionStrategy intentionally left at its default: a body FUZZ must
+			// recurse without the caller opting into "greedy".
+			o.HTTP.RecursionDepth = 1
+		},
+		func(mm ffuf.MatcherManager) { mustMatch(t, mm, "status", "200") },
+	)
+	assertSet(t, got, []string{"admin", "secret"})
+}
+
 // TestRecursionDefaultStrategy covers the default (redirect-based) recursion
 // strategy, which is a different code path (handleDefaultRecursionJob) from the
 // greedy one: /rdir 301-redirects to /rdir/, which ffuf detects as a directory

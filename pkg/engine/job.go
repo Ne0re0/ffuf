@@ -566,7 +566,10 @@ func (j *Job) runTask(ctx jobContext, input map[string][]byte, position int, ret
 
 		// Refresh the progress indicator as we printed something out
 		j.updateProgress()
-		if j.Config.Recursion && j.Config.RecursionStrategy == "greedy" {
+		// Greedy (match-based) recursion: always for a body/header FUZZ, and for a URL
+		// FUZZ under the greedy strategy. The location is read from the job's base
+		// request, so no strategy needs to be chosen to recurse on -d/-H.
+		if j.Config.Recursion && j.recursion.greedyOn(ctx) {
 			j.recursion.handleGreedy(ctx, resp)
 		}
 	} else {
@@ -576,7 +579,8 @@ func (j *Job) runTask(ctx jobContext, input map[string][]byte, position int, ret
 		}
 	}
 
-	if j.Config.Recursion && j.Config.RecursionStrategy == "default" && len(resp.GetRedirectLocation(false)) > 0 {
+	// Directory-based recursion applies only to a URL FUZZ under the default strategy.
+	if j.Config.Recursion && j.recursion.defaultOn(ctx) && len(resp.GetRedirectLocation(false)) > 0 {
 		j.recursion.handleDefault(ctx, resp)
 	}
 }

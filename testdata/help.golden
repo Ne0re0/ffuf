@@ -20,8 +20,9 @@ HTTP OPTIONS:
   -preflight-var-auto  Extract a variable from the preceding -preflight response by name: "NAME:key" tries form field, meta tag, cookie and header; "NAME:[form|meta|cookie|header]key" pins the source (repeatable)
   -r                   Follow redirects (default: false)
   -raw                 Do not encode URI (default: false)
-  -recursion           Scan recursively. Only FUZZ keyword is supported, and URL (-u) has to end in it. (default: false)
+  -recursion           Scan recursively. Only the FUZZ keyword is supported, and it may live in the URL (-u), body (-d) or a header. (default: false)
   -recursion-depth     Maximum recursion depth. (default: 0)
+  -recursion-separator String inserted between a matched value and the new FUZZ keyword when recursing. Defaults to "/" for URL FUZZ and "" (literal) elsewhere. (default: <auto>)
   -recursion-strategy  Recursion strategy: "default" for a redirect based, and "greedy" to recurse on all matches (default: default)
   -replay-proxy        Replay matched requests using this proxy.
   -sni                 Target TLS SNI, does not support FUZZ keyword

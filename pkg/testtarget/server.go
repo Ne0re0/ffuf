@@ -186,6 +186,20 @@ func (t *Target) handle(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "the secret")
 		return
 
+	// --- recursion on a POST body FUZZ (greedy strategy) ----------------
+	// The body value grows as recursion descends: "q=admin" matches, greedy
+	// recursion then fuzzes "q=adminFUZZ", where "q=adminsecret" matches. Neither
+	// "q=secret" nor "q=adminmissing" (etc.) match, so a result under this route can
+	// only appear if body recursion actually descended.
+	case p == "/bodyrec":
+		switch body {
+		case "q=admin", "q=adminsecret":
+			fmt.Fprint(w, "body match")
+		default:
+			forbidden(w)
+		}
+		return
+
 	// --- redirect-based directory (default recursion strategy) ----------
 	// A directory that redirects to itself + "/", which the default recursion
 	// strategy uses to detect a directory to descend into.

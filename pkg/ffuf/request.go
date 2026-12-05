@@ -42,6 +42,41 @@ func RecursionRequest(conf *Config, path string) Request {
 	return r
 }
 
+// RecursionSeparatorAuto is the sentinel default for -recursion-separator. It
+// tells the recursion manager to pick a separator based on where the FUZZ
+// keyword lives: "/" when FUZZ is in the URL (preserving classic directory
+// recursion) and "" (literal concatenation) everywhere else.
+const RecursionSeparatorAuto = "<auto>"
+
+// DeriveRecursionRequest builds the base request for the next recursion depth from
+// the current job's template. It repositions the FUZZ keyword wherever it appears
+// (URL, method, body, header keys/values) by replacing "FUZZ" with
+// matched+separator+"FUZZ", so the value that just matched becomes a fixed prefix
+// and fuzzing continues after it. For a URL template ending in FUZZ with a "/"
+// separator this reproduces the classic "matched/FUZZ" directory descent, but it
+// works identically for -d bodies and headers.
+func DeriveRecursionRequest(base Request, matched string, separator string) Request {
+	req := CopyRequest(&base)
+	// The derived request is a fresh template: drop any realized input carried over
+	// by CopyRequest so a stale FUZZ value can't leak into the next depth.
+	req.Input = nil
+
+	replacement := matched + separator + "FUZZ"
+	req.Method = strings.ReplaceAll(req.Method, "FUZZ", replacement)
+	req.Url = strings.ReplaceAll(req.Url, "FUZZ", replacement)
+	req.Data = []byte(strings.ReplaceAll(string(req.Data), "FUZZ", replacement))
+
+	newHeaders := make(map[string]string, len(req.Headers))
+	for k, v := range req.Headers {
+		nk := strings.ReplaceAll(k, "FUZZ", replacement)
+		nv := strings.ReplaceAll(v, "FUZZ", replacement)
+		newHeaders[nk] = nv
+	}
+	req.Headers = newHeaders
+
+	return req
+}
+
 // CopyRequest performs a deep copy of a request and returns a new struct
 func CopyRequest(basereq *Request) Request {
 	var req Request

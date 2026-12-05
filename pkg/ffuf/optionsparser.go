@@ -33,24 +33,25 @@ type ConfigOptions struct {
 // by a field are the dummy `copy as curl` compat flags (-i/-k/-compressed), declared
 // explicitly in flags.go because they have no value to bind.
 type HTTPOptions struct {
-	Cookies           []string `json:"-" ffuf:"b" alias:"cookie" kind:"multistring" section:"http" usage:"Cookie data \"NAME1=VALUE1; NAME2=VALUE2\" for copy as curl functionality."`
-	Data              string   `json:"data" ffuf:"d" alias:"data,data-ascii,data-binary" section:"http" usage:"POST data"`
-	FollowRedirects   bool     `json:"follow_redirects" ffuf:"r" section:"http" usage:"Follow redirects"`
-	Headers           []string `json:"headers" ffuf:"H" kind:"multistring" section:"http" usage:"Header \"Name: Value\", separated by colon. Multiple -H flags are accepted."`
-	IgnoreBody        bool     `json:"ignore_body" ffuf:"ignore-body" section:"http" usage:"Do not fetch the response content."`
-	Method            string   `json:"method" ffuf:"X" section:"http" usage:"HTTP method to use"`
-	ProxyURL          string   `json:"proxy_url" ffuf:"x" section:"http" usage:"Proxy URL (SOCKS5 or HTTP). For example: http://127.0.0.1:8080 or socks5://127.0.0.1:8080"`
-	Raw               bool     `json:"raw" ffuf:"raw" section:"http" usage:"Do not encode URI"`
-	Recursion         bool     `json:"recursion" ffuf:"recursion" section:"http" usage:"Scan recursively. Only FUZZ keyword is supported, and URL (-u) has to end in it."`
-	RecursionDepth    int      `json:"recursion_depth" ffuf:"recursion-depth" section:"http" usage:"Maximum recursion depth."`
-	RecursionStrategy string   `json:"recursion_strategy" ffuf:"recursion-strategy" section:"http" usage:"Recursion strategy: \"default\" for a redirect based, and \"greedy\" to recurse on all matches"`
-	ReplayProxyURL    string   `json:"replay_proxy_url" ffuf:"replay-proxy" section:"http" usage:"Replay matched requests using this proxy."`
-	SNI               string   `json:"sni" ffuf:"sni" section:"http" usage:"Target TLS SNI, does not support FUZZ keyword"`
-	Timeout           int      `json:"timeout" ffuf:"timeout" section:"http" usage:"HTTP request timeout in seconds."`
-	URL               string   `json:"url" ffuf:"u" section:"http" usage:"Target URL"`
-	Http2             bool     `json:"http2" ffuf:"http2" section:"http" usage:"Use HTTP2 protocol"`
-	ClientCert        string   `json:"client-cert" ffuf:"cc" section:"http" usage:"Client cert for authentication. Client key needs to be defined as well for this to work"`
-	ClientKey         string   `json:"client-key" ffuf:"ck" section:"http" usage:"Client key for authentication. Client certificate needs to be defined as well for this to work"`
+	Cookies            []string `json:"-" ffuf:"b" alias:"cookie" kind:"multistring" section:"http" usage:"Cookie data \"NAME1=VALUE1; NAME2=VALUE2\" for copy as curl functionality."`
+	Data               string   `json:"data" ffuf:"d" alias:"data,data-ascii,data-binary" section:"http" usage:"POST data"`
+	FollowRedirects    bool     `json:"follow_redirects" ffuf:"r" section:"http" usage:"Follow redirects"`
+	Headers            []string `json:"headers" ffuf:"H" kind:"multistring" section:"http" usage:"Header \"Name: Value\", separated by colon. Multiple -H flags are accepted."`
+	IgnoreBody         bool     `json:"ignore_body" ffuf:"ignore-body" section:"http" usage:"Do not fetch the response content."`
+	Method             string   `json:"method" ffuf:"X" section:"http" usage:"HTTP method to use"`
+	ProxyURL           string   `json:"proxy_url" ffuf:"x" section:"http" usage:"Proxy URL (SOCKS5 or HTTP). For example: http://127.0.0.1:8080 or socks5://127.0.0.1:8080"`
+	Raw                bool     `json:"raw" ffuf:"raw" section:"http" usage:"Do not encode URI"`
+	Recursion          bool     `json:"recursion" ffuf:"recursion" section:"http" usage:"Scan recursively. Only the FUZZ keyword is supported, and it may live in the URL (-u), body (-d) or a header."`
+	RecursionDepth     int      `json:"recursion_depth" ffuf:"recursion-depth" section:"http" usage:"Maximum recursion depth."`
+	RecursionStrategy  string   `json:"recursion_strategy" ffuf:"recursion-strategy" section:"http" usage:"Recursion strategy: \"default\" for a redirect based, and \"greedy\" to recurse on all matches"`
+	RecursionSeparator string   `json:"recursion_separator" ffuf:"recursion-separator" section:"http" usage:"String inserted between a matched value and the new FUZZ keyword when recursing. Defaults to \"/\" for URL FUZZ and \"\" (literal) elsewhere."`
+	ReplayProxyURL     string   `json:"replay_proxy_url" ffuf:"replay-proxy" section:"http" usage:"Replay matched requests using this proxy."`
+	SNI                string   `json:"sni" ffuf:"sni" section:"http" usage:"Target TLS SNI, does not support FUZZ keyword"`
+	Timeout            int      `json:"timeout" ffuf:"timeout" section:"http" usage:"HTTP request timeout in seconds."`
+	URL                string   `json:"url" ffuf:"u" section:"http" usage:"Target URL"`
+	Http2              bool     `json:"http2" ffuf:"http2" section:"http" usage:"Use HTTP2 protocol"`
+	ClientCert         string   `json:"client-cert" ffuf:"cc" section:"http" usage:"Client cert for authentication. Client key needs to be defined as well for this to work"`
+	ClientKey          string   `json:"client-key" ffuf:"ck" section:"http" usage:"Client key for authentication. Client certificate needs to be defined as well for this to work"`
 	// Preflights/Postflights are not plain flags: -preflight and -preflight-var
 	// bind positionally (a -preflight-var attaches to the preceding -preflight), so
 	// they are appended by the extraFlags Func callbacks in flags.go rather than a
@@ -175,6 +176,7 @@ func NewConfigOptions() *ConfigOptions {
 	c.HTTP.Recursion = false
 	c.HTTP.RecursionDepth = 0
 	c.HTTP.RecursionStrategy = "default"
+	c.HTTP.RecursionSeparator = RecursionSeparatorAuto
 	c.HTTP.ReplayProxyURL = ""
 	c.HTTP.Timeout = 10
 	c.HTTP.SNI = ""
@@ -578,6 +580,7 @@ func ConfigFromOptions(parseOpts *ConfigOptions, ctx context.Context, cancel con
 	conf.Recursion = parseOpts.HTTP.Recursion
 	conf.RecursionDepth = parseOpts.HTTP.RecursionDepth
 	conf.RecursionStrategy = parseOpts.HTTP.RecursionStrategy
+	conf.RecursionSeparator = parseOpts.HTTP.RecursionSeparator
 	conf.AutoCalibration = parseOpts.General.AutoCalibration
 	conf.AutoCalibrationPerHost = parseOpts.General.AutoCalibrationPerHost
 	conf.AutoCalibrationStrategies = parseOpts.General.AutoCalibrationStrategies
@@ -712,11 +715,14 @@ func ConfigFromOptions(parseOpts *ConfigOptions, ctx context.Context, cancel con
 		}
 	}
 
-	// Do checks for recursion mode
+	// Do checks for recursion mode. Recursion descends on the FUZZ keyword, which may
+	// live anywhere in the request (URL, body or a header), so we only require that it
+	// is present somewhere. The -recursion-strategy only governs a URL FUZZ (directory
+	// detection is inherently URL-based); a body or header FUZZ always recurses on
+	// matches, so no strategy needs to be chosen for it.
 	if parseOpts.HTTP.Recursion {
-		if !strings.HasSuffix(conf.Url, "FUZZ") {
-			errmsg := "When using -recursion the URL (-u) must end with FUZZ keyword."
-			errs.Add(fmt.Errorf("%s", errmsg))
+		if !keywordPresent("FUZZ", &conf) {
+			errs.Add(fmt.Errorf("When using -recursion the FUZZ keyword must be present in the URL (-u), body (-d) or a header."))
 		}
 	}
 
