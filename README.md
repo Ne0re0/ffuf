@@ -106,6 +106,12 @@ When working with recursion, you can control the maxtime __per job__ using `-max
 ffuf -w /path/to/wordlist -u https://target/FUZZ -maxtime-job 60 -recursion -recursion-depth 2
 ```
 
+The `FUZZ` keyword can also be placed in POST data or a header. Matches in those locations recurse by appending the next word directly. Use `-recursion-separator` to insert a delimiter between recursion levels. URL recursion uses `/` by default, while POST data and headers use an empty separator.
+
+```
+ffuf -w /path/to/wordlist -u https://target/api -X POST -d "path=FUZZ" -recursion -recursion-depth 2
+```
+
 It is also possible to combine both flags limiting the per job maximum execution time as well as the overall execution time. If you do not use recursion then both flags behave equally.
 
 ### Using external mutator to produce test cases
@@ -170,8 +176,9 @@ HTTP OPTIONS:
   -ignore-body        Do not fetch the response content. (default: false)
   -r                  Follow redirects (default: false)
   -raw                Do not encode URI (default: false)
-  -recursion          Scan recursively. Only FUZZ keyword is supported, and URL (-u) has to end in it. (default: false)
+  -recursion          Scan recursively. Only the FUZZ keyword is supported, and it may live in the URL (-u), body (-d) or a header. (default: false)
   -recursion-depth    Maximum recursion depth. (default: 0)
+  -recursion-separator String inserted between a matched value and the new FUZZ keyword when recursing. Defaults to "/" for URL FUZZ and "" (literal) elsewhere. (default: <auto>)
   -recursion-strategy Recursion strategy: "default" for a redirect based, and "greedy" to recurse on all matches (default: default)
   -replay-proxy       Replay matched requests using this proxy.
   -sni                Target TLS SNI, does not support FUZZ keyword
